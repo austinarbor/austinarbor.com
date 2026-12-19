@@ -5,6 +5,10 @@ on:
     - cron: "0 0 * * *"
   workflow_dispatch:
 
+env:
+  # pinned below 2.0, which removed functions (red(), green(), ...) that Bootstrap 5.3 uses
+  DART_SASS_VERSION: 1.109.0
+
 jobs:
   update-theme:
     runs-on: ubuntu-latest
@@ -32,9 +36,14 @@ jobs:
           rm hugo.deb
           hugo version
 
-      # the theme compiles its SCSS with Dart Sass, which Hugo does not bundle
+      # the theme compiles its SCSS with Dart Sass, which Hugo does not bundle. from the release rather
+      # than the snap, which only offers the latest version
       - name: Install Dart Sass
-        run: sudo snap install dart-sass
+        run: |
+          wget -qO- "https://github.com/sass/dart-sass/releases/download/${DART_SASS_VERSION}/dart-sass-${DART_SASS_VERSION}-linux-x64.tar.gz" \
+            | tar -xz -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/dart-sass" >> "$GITHUB_PATH"
+          "${RUNNER_TEMP}/dart-sass/sass" --version
 
       - name: Update hugo modules
         run: |
