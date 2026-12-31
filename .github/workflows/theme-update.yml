@@ -5,6 +5,10 @@ on:
     - cron: "0 0 * * *"
   workflow_dispatch:
 
+env:
+  # pinned below 2.0, which removed functions (red(), green(), ...) that Bootstrap 5.3 uses
+  DART_SASS_VERSION: 1.109.0
+
 jobs:
   update-theme:
     runs-on: ubuntu-latest
@@ -23,18 +27,27 @@ jobs:
         with:
           node-version: lts/*
 
+      # authenticated: anonymous API calls share a per-IP rate limit with every other job on the
+      # runner's address, and fail with 403 once it's used up
       - name: Install Hugo (extended)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          url=$(curl -fsSL https://api.github.com/repos/gohugoio/hugo/releases/latest \
+          url=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" https://api.github.com/repos/gohugoio/hugo/releases/latest \
             | jq -r '.assets[] | select(.name | test("^hugo_extended_[0-9.]+_linux-amd64\\.deb$")) | .browser_download_url')
           wget -qO hugo.deb "${url}"
           sudo apt-get install -y ./hugo.deb
           rm hugo.deb
           hugo version
 
-      # the theme compiles its SCSS with Dart Sass, which Hugo does not bundle
+      # the theme compiles its SCSS with Dart Sass, which Hugo does not bundle. from the release rather
+      # than the snap, which only offers the latest version
       - name: Install Dart Sass
-        run: sudo snap install dart-sass
+        run: |
+          wget -qO- "https://github.com/sass/dart-sass/releases/download/${DART_SASS_VERSION}/dart-sass-${DART_SASS_VERSION}-linux-x64.tar.gz" \
+            | tar -xz -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/dart-sass" >> "$GITHUB_PATH"
+          "${RUNNER_TEMP}/dart-sass/sass" --version
 
       - name: Update hugo modules
         run: |
